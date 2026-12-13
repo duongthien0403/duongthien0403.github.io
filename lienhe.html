@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Liên hệ và thông tin dự án ứng dụng dự báo thời tiết SkyPulse."
+    />
+    <meta name="theme-color" content="#0b1526" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237dd3fc'/%3E%3Cstop offset='1' stop-color='%232dd4bf'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1526'/%3E%3Ccircle cx='38' cy='24' r='10' fill='%23fde68a'/%3E%3Cpath d='M18 44h26a9 9 0 0 0 0-18h-1a12 12 0 0 0-23-3 8 8 0 0 0-2 21z' fill='url(%23g)'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <title>Liên hệ — SkyPulse</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-sky-theme="clear-night">
+    <div class="sky-ambient" aria-hidden="true">
+      <div class="sky-orb"></div>
+      <div class="sky-stars"></div>
+      <div class="sky-rain"></div>
+    </div>
+    <div class="bg-overlay" aria-hidden="true"></div>
+
+    <!-- Thanh điều hướng -->
+    <header class="top-bar" id="top-bar">
+      <div class="top-bar-inner">
+        <div class="top-bar-row contact-top-row">
+          <a class="brand" href="index.html">Sky<span>Pulse</span></a>
+          <div
+            class="segmented-control"
+            role="group"
+            aria-label="Ngôn ngữ / Language"
+          >
+            <button
+              type="button"
+              class="seg-btn is-active"
+              id="contact-lang-vi"
+              aria-pressed="true"
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              id="contact-lang-en"
+              aria-pressed="false"
+            >
+              EN
+            </button>
+          </div>
+        </div>
+        <nav class="primary-nav" aria-label="Điều hướng chính" id="contact-nav">
+          <a class="nav-tab" href="index.html" data-contact-i18n="navOverview"
+            >Tổng quan</a
+          >
+          <a
+            class="nav-tab"
+            href="hoatdong.html"
+            data-contact-i18n="navActivities"
+            >Hoạt động</a
+          >
+          <a
+            class="nav-tab"
+            href="moitruong.html"
+            data-contact-i18n="navEnvMarine"
+            >Môi trường &amp; Biển</a
+          >
+          <a
+            class="nav-tab"
+            href="bautroidem.html"
+            data-contact-i18n="navNightSky"
+            >Bầu trời đêm</a
+          >
+          <a
+            class="nav-tab"
+            href="lienhe.html"
+            aria-current="page"
+            data-contact-i18n="contactNav"
+            >Liên hệ</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main>
+      <section class="sub-view contact-view" aria-labelledby="contact-title">
+        <div class="view-header">
+          <div>
+            <h1 id="contact-title" data-contact-i18n="contactTitle">Liên hệ</h1>
+            <p class="contact-intro" data-contact-i18n="contactIntro">
+              Thông tin dự án SkyPulse và biểu mẫu góp ý cải thiện ứng dụng.
+            </p>
+          </div>
+        </div>
+
+        <div class="two-col-grid contact-grid">
+          <div class="contact-stack">
+            <article class="glass-card contact-card">
+              <h2 class="card-heading">
+                <i data-lucide="user-round" aria-hidden="true"></i>
+                <span data-contact-i18n="contactCreator"
+                  >Thông tin người thực hiện</span
+                >
+              </h2>
+              <dl class="contact-details">
+                <div>
+                  <dt data-contact-i18n="contactName">Họ và tên</dt>
+                  <dd>Dương Khắc Thiện</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="studentId">MSSV</dt>
+                  <dd class="tabular">CT25CD3119</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactProjectLabel">Dự án</dt>
+                  <dd data-contact-i18n="contactProjectValue">
+                    SkyPulse — Ứng dụng thời tiết toàn cầu
+                  </dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactTechLabel">Công nghệ</dt>
+                  <dd>HTML5 · CSS3 · Vanilla JavaScript</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article class="glass-card contact-card">
+              <h2 class="card-heading">
+                <i data-lucide="database" aria-hidden="true"></i>
+                <span data-contact-i18n="contactApiTitle"
+                  >Vai trò các nguồn dữ liệu</span
+                >
+              </h2>
+              <p class="metric-sub" data-contact-i18n="contactApiDesc">
+                Dữ liệu được phân tách theo lĩnh vực từ các API mở công khai
+                (liên kết đầy đủ ở chân trang):
+              </p>
+              <dl class="contact-details contact-sources-summary">
+                <div>
+                  <dt data-contact-i18n="contactSrcWeather">
+                    Thời tiết, Theo giờ &amp; 15 phút
+                  </dt>
+                  <dd>Open-Meteo Weather API</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactSrcAir">
+                    Không khí &amp; Phấn hoa
+                  </dt>
+                  <dd>Open-Meteo Air Quality · CAMS / Copernicus</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactSrcMarine">
+                    Biển, Sóng &amp; Mực nước
+                  </dt>
+                  <dd>Open-Meteo Marine · Copernicus Marine Service</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactSrcSpace">
+                    Cực quang &amp; Địa từ Kp
+                  </dt>
+                  <dd>NOAA Space Weather Prediction Center (SWPC)</dd>
+                </div>
+                <div>
+                  <dt data-contact-i18n="contactSrcGeo">
+                    Tìm kiếm, Định vị &amp; Bản đồ
+                  </dt>
+                  <dd>
+                    Open-Meteo Geocoding · Geoapify · BigDataCloud · Windy
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          </div>
+
+          <article class="glass-card contact-card">
+            <h2 class="card-heading">
+              <i data-lucide="send" aria-hidden="true"></i>
+              <span data-contact-i18n="contactFormTitle">Gửi góp ý</span>
+            </h2>
+
+            <!-- Form gửi góp ý qua EmailJS -->
+            <noscript
+              ><p class="contact-status is-error">
+                Vui lòng bật JavaScript để gửi góp ý. JavaScript is required to
+                send feedback.
+              </p></noscript
+            >
+            <form id="contact-form" class="contact-form" novalidate>
+              <div class="form-field">
+                <label for="fb-name" data-contact-i18n="contactFormName"
+                  >Họ và tên</label
+                >
+                <input
+                  type="text"
+                  id="fb-name"
+                  name="name"
+                  maxlength="120"
+                  autocomplete="name"
+                  required
+                />
+              </div>
+
+              <div class="form-field">
+                <label for="fb-email" data-contact-i18n="contactFormEmail"
+                  >Email</label
+                >
+                <input
+                  type="email"
+                  id="fb-email"
+                  name="email"
+                  maxlength="254"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+
+              <div class="form-field">
+                <label for="fb-topic" data-contact-i18n="contactFormTopic"
+                  >Chủ đề</label
+                >
+                <select id="fb-topic" name="topic">
+                  <option value="ui" data-contact-i18n="contactTopicUi">
+                    Góp ý giao diện &amp; trải nghiệm
+                  </option>
+                  <option value="bug" data-contact-i18n="contactTopicBug">
+                    Báo lỗi dữ liệu / hiển thị
+                  </option>
+                  <option value="other" data-contact-i18n="contactTopicOther">
+                    Nội dung khác
+                  </option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="fb-message" data-contact-i18n="contactFormMsg"
+                  >Nội dung</label
+                >
+                <textarea
+                  id="fb-message"
+                  name="message"
+                  maxlength="4000"
+                  rows="4"
+                  minlength="10"
+                  required
+                ></textarea>
+              </div>
+
+              <p
+                id="contact-form-status"
+                class="contact-status"
+                role="status"
+                aria-live="polite"
+                hidden
+              ></p>
+
+              <button
+                type="submit"
+                disabled
+                class="primary-btn"
+                data-contact-i18n="contactFormSubmit"
+              >
+                Gửi góp ý
+              </button>
+              <p class="contact-demo-note" data-contact-i18n="contactDemoNote">
+                Góp ý sẽ được gửi qua dịch vụ EmailJS.
+              </p>
+            </form>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Chân trang và nguồn dữ liệu -->
+    <footer class="site-footer">
+      <div class="footer-content">
+        <p class="footer-brand"><strong>SkyPulse</strong></p>
+        <p class="footer-note" data-i18n="footerReference">
+          Dữ liệu thời tiết chỉ mang tính tham khảo.
+        </p>
+        <p class="footer-sources">
+          <span data-i18n="dataSource">Nguồn dữ liệu:</span>
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open-Meteo</a
+          >
+          &middot;
+          <a
+            href="https://www.geoapify.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Geoapify</a
+          >
+          &middot;
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            >© OpenStreetMap contributors</a
+          >
+          &middot;
+          <a
+            href="https://www.geonames.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GeoNames</a
+          >
+          &middot;
+          <a
+            href="https://atmosphere.copernicus.eu/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CAMS / Copernicus</a
+          >
+          &middot;
+          <a
+            href="https://marine.copernicus.eu/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Copernicus Marine Service</a
+          >
+          &middot;
+          <a
+            href="https://www.spaceweather.gov/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >NOAA SWPC</a
+          >
+          &middot;
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CC BY 4.0</a
+          >
+          <span class="footer-source-group"
+            ><span data-i18n="geolocation">Định vị</span>
+            <a
+              href="https://www.bigdatacloud.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >BigDataCloud</a
+            ></span
+          >
+          &middot; <span data-i18n="mapSource">Bản đồ</span>
+          <a
+            href="https://www.windy.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Windy</a
+          >
+        </p>
+        <p class="footer-copyright">
+          &copy; 2026 <strong>SkyPulse</strong> &middot;
+          <strong>Dương Khắc Thiện</strong> &middot;
+          <span data-i18n="studentId">MSSV:</span> <strong>CT25CD3119</strong>
+        </p>
+      </div>
+    </footer>
+
+    <script src="shared.js" defer></script>
+    <script src="i18n.js" defer></script>
+    <script src="lienhe.js" defer></script>
+  </body>
+</html>

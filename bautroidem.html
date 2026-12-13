@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="SkyPulse — Dự báo thời tiết theo giờ, mưa 15 phút, 7 ngày, chất lượng không khí, bản đồ radar Windy, hoạt động ngoài trời, biển và bầu trời đêm."
+    />
+    <meta name="theme-color" content="#0b1526" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237dd3fc'/%3E%3Cstop offset='1' stop-color='%232dd4bf'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1526'/%3E%3Ccircle cx='38' cy='24' r='10' fill='%23fde68a'/%3E%3Cpath d='M18 44h26a9 9 0 0 0 0-18h-1a12 12 0 0 0-23-3 8 8 0 0 0-2 21z' fill='url(%23g)'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <title>Bầu trời đêm — SkyPulse</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-view="#night-view">
+    <noscript>
+      <p class="noscript-banner">
+        SkyPulse cần bật JavaScript để tải dữ liệu thời tiết. Vui lòng bật
+        JavaScript trong trình duyệt rồi tải lại trang.
+      </p>
+    </noscript>
+
+    <div class="sky-ambient" aria-hidden="true">
+      <div class="sky-orb"></div>
+      <div class="sky-stars"></div>
+      <div class="sky-rain"></div>
+    </div>
+
+    <video
+      id="bg-video"
+      preload="metadata"
+      poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23162d47'/%3E%3Cstop offset='1' stop-color='%230b1526'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='16' height='9' fill='url(%23g)'/%3E%3C/svg%3E"
+      autoplay
+      muted
+      loop
+      playsinline
+      aria-hidden="true"
+    ></video>
+    <div class="bg-overlay" aria-hidden="true"></div>
+
+    <!-- Thanh điều hướng và tìm kiếm -->
+    <header class="top-bar" id="top-bar">
+      <div class="top-bar-inner">
+        <div class="top-bar-row">
+          <a href="index.html" id="brand-home" class="brand"
+            >Sky<span>Pulse</span></a
+          >
+
+          <form id="search-form" class="search-form" role="search">
+            <div class="search-box">
+              <i
+                data-lucide="search"
+                class="search-prefix-icon"
+                aria-hidden="true"
+              ></i>
+              <input
+                type="search"
+                id="city-input"
+                placeholder="Tìm thành phố, địa điểm..."
+                data-i18n-placeholder="locationPlaceholder"
+                aria-label="Tìm địa điểm trên thế giới"
+                data-i18n-aria-label="searchLocation"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="suggestion-list"
+                required
+              />
+              <div id="suggestion-dropdown" class="suggestion-dropdown" hidden>
+                <div id="suggestion-header" class="suggestion-header" hidden>
+                  <span data-i18n="recentSearches">Tìm gần đây</span>
+                  <button
+                    type="button"
+                    id="clear-recent-locations"
+                    data-i18n="clearAll"
+                  >
+                    Xóa tất cả
+                  </button>
+                </div>
+                <ul
+                  id="suggestion-list"
+                  class="suggestion-list"
+                  role="listbox"
+                ></ul>
+                <div id="suggestion-source" class="suggestion-source" hidden>
+                  Powered by
+                  <a
+                    href="https://www.geoapify.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >Geoapify</a
+                  ><span id="suggestion-data-sources"></span>
+                </div>
+              </div>
+              <span
+                id="recent-removal-status"
+                class="sr-only"
+                role="status"
+                aria-live="polite"
+              ></span>
+            </div>
+
+            <button
+              type="submit"
+              class="icon-btn sr-only-sm"
+              aria-label="Tìm thời tiết"
+              data-i18n-aria-label="searchWeather"
+              title="Tìm thời tiết"
+              data-i18n-title="searchWeather"
+            >
+              <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
+              id="current-location-button"
+              class="icon-btn"
+              aria-label="Vị trí hiện tại"
+              data-i18n-aria-label="currentLocation"
+              title="Vị trí hiện tại"
+              data-i18n-title="currentLocation"
+            >
+              <i data-lucide="locate-fixed" aria-hidden="true"></i>
+            </button>
+          </form>
+
+          <div class="top-utilities">
+            <button
+              type="button"
+              id="mobile-search-btn"
+              class="icon-btn mobile-search-btn"
+              aria-label="Tìm địa điểm trên thế giới"
+              data-i18n-aria-label="searchLocation"
+              hidden
+            >
+              <i data-lucide="search" aria-hidden="true"></i>
+            </button>
+
+            <div
+              id="unit-segmented"
+              class="segmented-control"
+              role="group"
+              aria-label="Chọn hệ đơn vị"
+              data-i18n-aria-label="unitSwitchLabel"
+            >
+              <button
+                type="button"
+                class="seg-btn is-active"
+                data-unit="metric"
+                aria-pressed="true"
+              >
+                °C
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                data-unit="imperial"
+                aria-pressed="false"
+              >
+                °F
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="settings-button"
+              class="icon-btn"
+              aria-label="Cài đặt"
+              data-i18n-aria-label="settings"
+              title="Cài đặt"
+              data-i18n-title="settings"
+              aria-expanded="false"
+              aria-controls="settings-panel"
+            >
+              <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <nav
+          id="primary-nav"
+          class="primary-nav"
+          aria-label="Điều hướng chính"
+          data-i18n-aria-label="menuNavigation"
+        >
+          <a href="index.html" data-view="#weather-view" class="nav-tab">
+            <span data-i18n="navOverview">Tổng quan</span>
+          </a>
+          <a href="hoatdong.html" data-view="#activity-view" class="nav-tab">
+            <span data-i18n="navActivities">Hoạt động</span>
+          </a>
+          <a
+            href="moitruong.html"
+            data-view="#environment-view"
+            class="nav-tab"
+          >
+            <span data-i18n="navEnvMarine">Môi trường &amp; Biển</span>
+          </a>
+          <a
+            href="bautroidem.html"
+            data-view="#night-view"
+            class="nav-tab"
+            aria-current="page"
+          >
+            <span data-i18n="navNightSky">Bầu trời đêm</span>
+          </a>
+          <a href="lienhe.html" class="nav-tab"
+            ><span data-i18n="contactNav">Liên hệ</span></a
+          >
+        </nav>
+      </div>
+
+      <div id="loading-bar" class="loading-bar" aria-hidden="true"></div>
+    </header>
+
+    <div id="settings-backdrop" class="modal-backdrop" hidden></div>
+    <div
+      id="settings-panel"
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+      hidden
+    >
+      <div class="modal-header">
+        <h2 id="settings-title" data-i18n="settings">Cài đặt</h2>
+        <button
+          type="button"
+          id="settings-close"
+          class="modal-close"
+          aria-label="Đóng cài đặt"
+          data-i18n-aria-label="closeSettings"
+        >
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="language">Ngôn ngữ</span>
+        <div
+          id="lang-segmented"
+          class="segmented-control"
+          role="group"
+          aria-label="Ngôn ngữ"
+          data-i18n-aria-label="language"
+        >
+          <button
+            type="button"
+            class="seg-btn is-active"
+            data-lang="vi"
+            aria-pressed="true"
+          >
+            VI
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            data-lang="en"
+            aria-pressed="false"
+          >
+            EN
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="background">Video nền động</span>
+        <div
+          id="bg-segmented"
+          class="segmented-control"
+          role="group"
+          aria-label="Video nền động"
+          data-i18n-aria-label="background"
+        >
+          <button
+            type="button"
+            class="seg-btn is-active"
+            data-bg="on"
+            data-i18n="bgOn"
+            aria-pressed="true"
+          >
+            Bật
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            data-bg="off"
+            data-i18n="bgOff"
+            aria-pressed="false"
+          >
+            Tắt
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="themeMode">Giao diện bầu trời</span>
+        <div
+          id="theme-segmented"
+          class="segmented-control"
+          role="group"
+          aria-label="Giao diện bầu trời"
+          data-i18n-aria-label="themeMode"
+        >
+          <button
+            type="button"
+            class="seg-btn is-active"
+            data-theme-mode="auto"
+            data-i18n="themeAuto"
+            aria-pressed="true"
+          >
+            Tự động
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            data-theme-mode="dark"
+            data-i18n="themeDark"
+            aria-pressed="false"
+          >
+            Tối
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-footnote">
+        <span data-i18n="unitsHelp"
+          >°C: km/h · mm · km · hPa · m | °F: mph · in · mi · inHg · ft</span
+        >
+      </div>
+    </div>
+
+    <div id="info-backdrop" class="modal-backdrop" hidden></div>
+    <div
+      id="info-dialog"
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="info-dialog-title"
+      hidden
+    >
+      <div class="modal-header">
+        <h2 id="info-dialog-title">Thông tin</h2>
+        <button
+          type="button"
+          id="info-dialog-close"
+          class="modal-close"
+          aria-label="Đóng thông tin"
+          data-i18n-aria-label="closeInfo"
+        >
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <ul id="info-dialog-body" class="info-bullets"></ul>
+    </div>
+
+    <!-- Nội dung chính -->
+    <main>
+      <div
+        id="offline-banner"
+        class="offline-banner"
+        role="status"
+        hidden
+      ></div>
+      <p id="search-error" class="search-error" role="alert" hidden></p>
+
+      <div id="fav-bar" class="fav-bar" hidden>
+        <span class="fav-bar-label">
+          <i data-lucide="star" aria-hidden="true"></i>
+          <span data-i18n="favorites">Yêu thích</span>
+        </span>
+        <div id="fav-list" class="fav-list"></div>
+      </div>
+
+      <p
+        id="forecast-time-warning"
+        class="forecast-time-warning"
+        role="status"
+        hidden
+      ></p>
+
+      <!-- TAB 4: BẦU TRỜI ĐÊM -->
+      <section id="night-view" class="sub-view" aria-labelledby="night-title">
+        <div class="view-header">
+          <div>
+            <h1 id="night-title" data-i18n="nightSkyTitle">
+              Bầu trời đêm &amp; Cực quang
+            </h1>
+            <p class="view-place" data-place-label></p>
+          </div>
+          <div class="view-header-actions">
+            <button
+              type="button"
+              id="refresh-weather-btn"
+              class="circle-btn"
+              aria-label="Làm mới dữ liệu"
+              data-i18n-aria-label="refreshLabel"
+              title="Làm mới dữ liệu thời tiết"
+              data-i18n-title="refreshTitle"
+            >
+              <i data-lucide="refresh-cw" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              id="favorite-toggle-button"
+              class="circle-btn"
+              aria-label="Thêm vào yêu thích"
+              title="Thêm vào yêu thích"
+            >
+              <i data-lucide="star" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <article class="glass-card">
+            <h2 class="card-heading">
+              <i data-lucide="moon" aria-hidden="true"></i
+              ><span data-i18n="moonTitle">Mặt trăng</span>
+            </h2>
+            <div class="night-moon-hero">
+              <div class="night-moon-visual">
+                <svg
+                  id="night-moon-svg"
+                  class="night-moon-svg"
+                  viewBox="0 0 80 80"
+                  aria-hidden="true"
+                ></svg>
+              </div>
+              <div>
+                <p id="night-moon-name" class="kpi-highlight">--</p>
+                <div class="triple-stats compact-stats tabular">
+                  <div>
+                    <span data-i18n="moonBrightness">Độ sáng</span
+                    ><strong id="night-moon-brightness">--</strong>
+                  </div>
+                  <div>
+                    <span data-i18n="moonAge">Tuổi trăng</span
+                    ><strong id="night-moon-age">--</strong>
+                  </div>
+                  <div>
+                    <span data-i18n="nextFullMoon">Trăng tròn tới</span
+                    ><strong id="night-moon-next-full">--</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p id="night-moon-impact" class="metric-sub moon-impact"></p>
+          </article>
+
+          <article class="glass-card">
+            <div class="metric-head">
+              <h2 class="card-heading">
+                <i data-lucide="sunset" aria-hidden="true"></i
+                ><span data-i18n="photoTitle">Bình minh &amp; Hoàng hôn</span>
+              </h2>
+              <div class="metric-head-right">
+                <span id="photo-score-badge" class="status-pill" hidden></span>
+                <button
+                  type="button"
+                  class="info-btn"
+                  data-info="photo"
+                  aria-label="Xem nguồn dữ liệu và lưu ý"
+                  data-i18n-aria-label="infoLabel"
+                >
+                  <i data-lucide="info" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <p class="unit-tag metric-meta tabular">
+              <span data-i18n="sunrise">Bình minh</span>
+              <strong id="night-sunrise">--:--</strong> ·
+              <span data-i18n="sunset">Hoàng hôn</span>
+              <strong id="night-sunset">--:--</strong>
+            </p>
+            <div class="delta-grid tabular">
+              <div class="delta-box">
+                <span data-i18n="photoDawn">Quanh bình minh (±60p)</span
+                ><strong id="photo-dawn-window">--</strong>
+              </div>
+              <div class="delta-box">
+                <span data-i18n="photoDusk">Quanh hoàng hôn (±60p)</span
+                ><strong id="photo-dusk-window">--</strong>
+              </div>
+            </div>
+            <p class="metric-sub" data-i18n="photoCloudContext">
+              Mây và điểm tham khảo quanh hoàng hôn hôm nay (có thể đã qua).
+            </p>
+            <div
+              id="photo-sunset-clouds"
+              class="cloud-layers-row tabular"
+            ></div>
+          </article>
+        </div>
+
+        <article class="glass-card">
+          <div class="section-head">
+            <div class="section-head-left">
+              <h2 class="card-heading">
+                <i data-lucide="sparkles" aria-hidden="true"></i
+                ><span data-i18n="stargazingTitle">Ngắm sao theo giờ</span>
+              </h2>
+              <button
+                type="button"
+                class="info-btn"
+                data-info="stars"
+                aria-label="Xem nguồn dữ liệu và lưu ý"
+                data-i18n-aria-label="infoLabel"
+              >
+                <i data-lucide="info" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="section-head-right">
+              <div
+                id="stargazing-filter"
+                class="pill-tabs"
+                role="group"
+                data-i18n-aria-label="groupStargazing"
+              >
+                <button
+                  type="button"
+                  class="tab-btn is-active"
+                  data-filter="night"
+                  data-i18n="filterNightOnly"
+                  aria-pressed="true"
+                >
+                  Chỉ ban đêm
+                </button>
+                <button
+                  type="button"
+                  class="tab-btn"
+                  data-filter="all"
+                  data-i18n="filterAll24h"
+                  aria-pressed="false"
+                >
+                  Cả 24 giờ
+                </button>
+              </div>
+            </div>
+          </div>
+          <div
+            id="night-timeline"
+            class="strip-scroll tabular"
+            role="list"
+            tabindex="0"
+            aria-label="Ngắm sao theo giờ"
+            data-i18n-aria-label="stargazingTitle"
+          ></div>
+        </article>
+
+        <div class="two-col-grid">
+          <article class="glass-card aurora-card">
+            <div class="metric-head">
+              <h2 class="card-heading">
+                <i data-lucide="sparkle" aria-hidden="true"></i
+                ><span data-i18n="auroraTitle">Cực quang (OVATION)</span>
+              </h2>
+              <div class="metric-head-right">
+                <span id="aurora-updated" class="unit-tag tabular"></span>
+                <button
+                  type="button"
+                  id="night-aurora-refresh"
+                  class="mini-refresh-btn"
+                  aria-label="Làm mới dữ liệu"
+                  data-i18n-aria-label="refreshLabel"
+                >
+                  <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="info-btn"
+                  data-info="aurora"
+                  aria-label="Xem nguồn dữ liệu và lưu ý"
+                  data-i18n-aria-label="infoLabel"
+                >
+                  <i data-lucide="info" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <div class="aqi-row">
+              <p class="metric-big tabular">
+                <span id="night-aurora-value">--</span>
+              </p>
+              <span id="night-aurora-status" class="status-pill" role="status"
+                >--</span
+              >
+            </div>
+            <div class="bar-track">
+              <div id="night-aurora-bar" class="bar-fill bar-aurora"></div>
+            </div>
+            <div class="pair-stats compact-gap tabular">
+              <div>
+                <span data-i18n="auroraForecastTime">Giờ dự báo</span
+                ><strong id="night-aurora-forecast-time">--</strong>
+              </div>
+              <div>
+                <span data-i18n="auroraObservationTime">Quan sát lúc</span
+                ><strong id="night-aurora-observation-time">--</strong>
+              </div>
+            </div>
+            <div class="sky-cond-list tabular">
+              <p>
+                <span data-i18n="auroraForecastSky"
+                  >Bầu trời giờ dự báo NOAA</span
+                >: <strong id="night-aurora-forecast-weather">--</strong>
+              </p>
+            </div>
+          </article>
+
+          <article class="glass-card">
+            <div class="metric-head">
+              <h2 class="card-heading">
+                <i data-lucide="radio" aria-hidden="true"></i
+                ><span data-i18n="kpTitle">Địa từ toàn cầu (Kp)</span>
+              </h2>
+              <div class="metric-head-right">
+                <span id="kp-updated" class="unit-tag tabular"></span>
+                <button
+                  type="button"
+                  id="kp-refresh"
+                  class="mini-refresh-btn"
+                  aria-label="Làm mới dữ liệu"
+                  data-i18n-aria-label="refreshLabel"
+                >
+                  <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="info-btn"
+                  data-info="kp"
+                  aria-label="Xem nguồn dữ liệu và lưu ý"
+                  data-i18n-aria-label="infoLabel"
+                >
+                  <i data-lucide="info" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <div class="aqi-row">
+              <p class="metric-big tabular">
+                <span id="kp-value">--</span
+                ><span class="metric-unit">/ 9</span>
+              </p>
+              <span id="kp-badge" class="status-pill" role="status">--</span>
+            </div>
+            <div
+              id="kp-scale"
+              class="kp-scale tabular"
+              aria-hidden="true"
+            ></div>
+            <p id="kp-time" class="metric-sub tabular">--</p>
+          </article>
+        </div>
+
+        <article class="glass-card">
+          <div class="metric-head">
+            <h2 class="card-heading">
+              <i data-lucide="calendar" aria-hidden="true"></i
+              ><span data-i18n="calendarTitle">Lịch thiên văn</span>
+            </h2>
+            <div class="metric-head-right">
+              <span id="cal-meteor-badge" class="status-pill">--</span>
+              <button
+                type="button"
+                class="info-btn"
+                data-info="calendar"
+                aria-label="Xem nguồn dữ liệu và lưu ý"
+                data-i18n-aria-label="infoLabel"
+              >
+                <i data-lucide="info" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <p id="cal-meteor-dates" class="metric-sub"></p>
+          <div id="cal-eclipse-list" class="eclipse-chips tabular"></div>
+          <div class="ext-links">
+            <a
+              href="https://www.imo.net/calendar/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="meteorLink"
+              >Lịch mưa sao băng IMO ↗</a
+            >
+            <a
+              href="https://science.nasa.gov/eclipses/future-eclipses/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="eclipseLink"
+              >Nhật &amp; nguyệt thực NASA ↗</a
+            >
+            <a
+              href="https://iss-sts.hqmce.nasa.gov/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="issLink"
+              >Giờ ISS (NASA) ↗</a
+            >
+            <a
+              href="https://findstarlink.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="starlinkLink"
+              >Vệ tinh Starlink ↗</a
+            >
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <button
+      type="button"
+      id="scroll-top-btn"
+      class="scroll-top-btn"
+      aria-label="Lên đầu trang"
+      data-i18n-aria-label="scrollTopLabel"
+      title="Lên đầu trang"
+      data-i18n-title="scrollTopLabel"
+      hidden
+    >
+      <i data-lucide="arrow-up" aria-hidden="true"></i>
+    </button>
+
+    <!-- Chân trang và nguồn dữ liệu -->
+    <footer class="site-footer">
+      <div class="footer-content">
+        <p class="footer-brand"><strong>SkyPulse</strong></p>
+        <p class="footer-note" data-i18n="footerReference">
+          Dữ liệu thời tiết chỉ mang tính tham khảo.
+        </p>
+        <p class="footer-sources">
+          <span data-i18n="dataSource">Nguồn dữ liệu:</span>
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open-Meteo</a
+          >
+          &middot;
+          <a
+            href="https://www.geoapify.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Geoapify</a
+          >
+          &middot;
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            >© OpenStreetMap contributors</a
+          >
+          &middot;
+          <a
+            href="https://www.geonames.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GeoNames</a
+          >
+          &middot;
+          <a
+            href="https://atmosphere.copernicus.eu/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CAMS / Copernicus</a
+          >
+          &middot;
+          <a
+            href="https://marine.copernicus.eu/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Copernicus Marine Service</a
+          >
+          &middot;
+          <a
+            href="https://www.spaceweather.gov/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >NOAA SWPC</a
+          >
+          &middot;
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CC BY 4.0</a
+          >
+          <span class="footer-source-group"
+            ><span data-i18n="geolocation">Định vị</span>
+            <a
+              href="https://www.bigdatacloud.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >BigDataCloud</a
+            ></span
+          >
+          &middot; <span data-i18n="mapSource">Bản đồ</span>
+          <a
+            href="https://www.windy.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Windy</a
+          >
+        </p>
+        <p class="footer-contact">
+          <a href="lienhe.html" data-i18n="contactNav">Liên hệ</a>
+        </p>
+        <p class="footer-copyright">
+          &copy; 2026 <strong>SkyPulse</strong> &middot;
+          <strong>Dương Khắc Thiện</strong> &middot;
+          <span data-i18n="studentId">MSSV:</span> <strong>CT25CD3119</strong>
+        </p>
+      </div>
+    </footer>
+
+    <script src="shared.js" defer></script>
+    <script src="i18n.js" defer></script>
+    <script src="script.js" defer></script>
+  </body>
+</html>

@@ -2620,6 +2620,10 @@ body.radar-fullscreen-open .weather-results-inner {
   align-items: center;
   gap: 0.4rem;
 }
+.view-header-actions .info-btn {
+  width: 36px;
+  height: 36px;
+}
 .two-col-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3109,7 +3113,9 @@ body.radar-fullscreen-open .weather-results-inner {
 .footer-brand {
   color: #fff;
 }
-.footer-source-group { white-space: nowrap; }
+.footer-source-group {
+  white-space: nowrap;
+}
 .footer-sources a,
 .footer-contact a {
   color: var(--accent);

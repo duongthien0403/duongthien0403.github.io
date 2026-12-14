@@ -67,7 +67,7 @@
       sunset: "Hoàng hôn",
       sunWindowLabel: "Khung tham khảo ±60p",
       referenceWindow: "Mốc giờ mặt trời mọc/lặn của ngày đã chọn; bộ chỉ số bên dưới hiển thị theo giờ bạn chọn ở thanh Chọn giờ.",
-      notSun: "Không có dữ liệu giờ mặt trời mọc/lặn cho ngày này.",
+      notSun: "Không có mốc mọc/lặn trong ngày đã chọn hoặc chưa đủ dữ liệu.",
       feels: "Cảm nhận",
       rain: "Khả năng mưa",
       rainAmount: "Giáng thủy trong giờ trước",
@@ -204,7 +204,7 @@
       sunset: "Sunset",
       sunWindowLabel: "Reference window ±60m",
       referenceWindow: "Sunrise/sunset time for the selected date; metrics below reflect the hour selected in the hour strip.",
-      notSun: "No sunrise/sunset time is available for this date.",
+      notSun: "No sunrise/sunset occurs on this date or the data is unavailable.",
       feels: "Feels like",
       rain: "Precipitation probability",
       rainAmount: "Precipitation in preceding hour",
@@ -339,6 +339,10 @@
   const shortDateOf = function (d) {
     if (!d || !Number.isFinite(d.getTime())) return "";
     return pad2(d.getUTCDate()) + "/" + pad2(d.getUTCMonth() + 1);
+  };
+  const sunWindowTime = function (dt) {
+    const date = dateOf(dt);
+    return timeOf(dt) + (date && date !== day ? " (" + shortDateOf(dt) + ")" : "");
   };
   const stamp = function (s, src) {
     if (typeof s !== "string" || !src || !num(src.utc_offset_seconds)) return NaN;
@@ -741,7 +745,7 @@
     const a = f.daily && f.daily[kind];
     if (!Array.isArray(a)) return null;
     for (let k = 0; k < a.length; k++) {
-      const raw = a[k];
+      const raw = typeof bridge.helpers.solarEventRaw === "function" ? bridge.helpers.solarEventRaw(f, k, kind) : null;
       const dt = civil(raw, f);
       if (dateOf(dt) === day) return { raw: raw, dt: dt, utc: stamp(raw, f) };
     }
@@ -940,9 +944,9 @@
       box.innerHTML =
         '<div class="travel-sun-grid">' +
         '<div class="travel-sun-card"><i data-lucide="sunrise" aria-hidden="true"></i><div><span>' + esc(t("sunrise")) + '</span><strong class="tabular">' + esc(sr ? timeOf(sr.dt) : "—") + '</strong><small class="tabular">' +
-        esc(sr ? timeOf(bridge.helpers.civilDateAfterHours(sr.raw, f, -1)) + " – " + timeOf(bridge.helpers.civilDateAfterHours(sr.raw, f, 1)) : t("notSun")) + "</small></div></div>" +
+        esc(sr ? sunWindowTime(bridge.helpers.civilDateAfterHours(sr.raw, f, -1)) + " – " + sunWindowTime(bridge.helpers.civilDateAfterHours(sr.raw, f, 1)) : t("notSun")) + "</small></div></div>" +
         '<div class="travel-sun-card"><i data-lucide="sunset" aria-hidden="true"></i><div><span>' + esc(t("sunset")) + '</span><strong class="tabular">' + esc(ss ? timeOf(ss.dt) : "—") + '</strong><small class="tabular">' +
-        esc(ss ? timeOf(bridge.helpers.civilDateAfterHours(ss.raw, f, -1)) + " – " + timeOf(bridge.helpers.civilDateAfterHours(ss.raw, f, 1)) : t("notSun")) + "</small></div></div>" +
+        esc(ss ? sunWindowTime(bridge.helpers.civilDateAfterHours(ss.raw, f, -1)) + " – " + sunWindowTime(bridge.helpers.civilDateAfterHours(ss.raw, f, 1)) : t("notSun")) + "</small></div></div>" +
         '</div><p class="travel-muted travel-sun-note">' + esc(sr || ss ? t("referenceWindow") : t("notSun")) + "</p>";
       return;
     }
@@ -955,7 +959,7 @@
       '<small class="tabular">' +
       esc(
         ev
-          ? t("sunWindowLabel") + ": " + timeOf(bridge.helpers.civilDateAfterHours(ev.raw, f, -1)) + " – " + timeOf(bridge.helpers.civilDateAfterHours(ev.raw, f, 1))
+          ? t("sunWindowLabel") + ": " + sunWindowTime(bridge.helpers.civilDateAfterHours(ev.raw, f, -1)) + " – " + sunWindowTime(bridge.helpers.civilDateAfterHours(ev.raw, f, 1))
           : t("notSun")
       ) +
       "</small></div></div>" +

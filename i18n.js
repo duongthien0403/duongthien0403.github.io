@@ -91,9 +91,9 @@ const translations = {
     vsYesterdayWarmer: "Nóng hơn hôm qua {diff}°",
     vsYesterdayCooler: "Mát hơn hôm qua {diff}°",
     vsYesterdaySame: "Tương đương hôm qua",
-    highlightRain: "Khả năng mưa cao nhất 12g tới: {percent}% vào khoảng {time}.",
-    highlightRainNoTime: "Khả năng mưa trong 12 giờ tới lên tới {percent}%.",
-    highlightRainLow: "Ít khả năng mưa trong 12 giờ tới ({percent}%).",
+    highlightRain: "Khả năng mưa cao nhất trong các khung giao 12g tới: {percent}% ({time}).",
+    highlightRainNoTime: "Khả năng mưa cao nhất trong các khung giao 12g tới: {percent}%.",
+    highlightRainLow: "Khả năng mưa thấp trong các khung giao 12g tới ({percent}%).",
     highlightRainMissing: "Dữ liệu mưa 12 giờ tới chưa đầy đủ.",
 
     nowcastRainInterval: "Dự báo có mưa trong khoảng {start}–{end}",
@@ -202,6 +202,8 @@ const translations = {
 
     rainTitle: "Lượng mưa",
     rain24Chance: "24g tới · Mưa tối đa {percent}%",
+    rain24ChancePartial: "24g tới · gồm giờ rìa · tối đa {percent}%",
+    rain24PartialExplanation: "Tổng các khung giờ giao với 24 giờ tới gồm toàn bộ hai giờ rìa; không phải lượng chính xác trong 24 giờ.",
     rain24Missing: "Dữ liệu mưa 24g chưa đủ",
 
     humidityTitle: "Độ ẩm",
@@ -237,6 +239,8 @@ const translations = {
     sunset: "Hoàng hôn",
     daylight: "Ban ngày",
     sunTimesMissing: "Thiếu giờ mặt trời",
+    continuousDay: "Dữ liệu ngày: 24 giờ sáng; chưa xác định giờ mọc/lặn",
+    continuousNight: "Dữ liệu ngày: 0 giờ sáng; chưa xác định giờ mọc/lặn",
     beforeSunrise: "Chưa tới bình minh",
     afterSunset: "Đã qua hoàng hôn",
     daylightLeft: "Còn {hours}g ánh sáng",
@@ -369,7 +373,7 @@ const translations = {
 
     nightSkyTitle: "Bầu trời đêm & Cực quang",
     photoTitle: "Bình minh & Hoàng hôn",
-    photoCloudContext: "Mây và điểm tham khảo quanh hoàng hôn hôm nay (có thể đã qua).",
+    photoCloudContext: "Mây và điểm tham khảo quanh mốc hoàng hôn dự báo (có thể đã qua).",
     photoDawn: "Quanh bình minh (±60p)",
     photoDusk: "Quanh hoàng hôn (±60p)",
     stargazingTitle: "Ngắm sao theo giờ",
@@ -604,9 +608,9 @@ const translations = {
     vsYesterdayWarmer: "{diff}° warmer than yesterday",
     vsYesterdayCooler: "{diff}° cooler than yesterday",
     vsYesterdaySame: "Similar to yesterday",
-    highlightRain: "Peak 12h rain chance: {percent}% around {time}.",
-    highlightRainNoTime: "Rain chance up to {percent}% in the next 12 hours.",
-    highlightRainLow: "Low chance of rain over the next 12 hours ({percent}%).",
+    highlightRain: "Peak rain chance in hourly intervals overlapping the next 12h: {percent}% ({time}).",
+    highlightRainNoTime: "Peak rain chance in intervals overlapping the next 12 hours: {percent}%.",
+    highlightRainLow: "Low rain chance in intervals overlapping the next 12 hours ({percent}%).",
     highlightRainMissing: "Rain forecast for the next 12 hours is incomplete.",
 
     nowcastRainInterval: "Rain forecast for {start}–{end}",
@@ -715,6 +719,8 @@ const translations = {
 
     rainTitle: "Precipitation",
     rain24Chance: "Next 24h · Max chance {percent}%",
+    rain24ChancePartial: "Next 24h · edge hours included · max {percent}%",
+    rain24PartialExplanation: "Sum of hourly intervals overlapping the next 24 hours, including full edge hours; not the exact 24-hour amount.",
     rain24Missing: "24h rain data incomplete",
 
     humidityTitle: "Humidity",
@@ -750,6 +756,8 @@ const translations = {
     sunset: "Sunset",
     daylight: "Daylight",
     sunTimesMissing: "Sun times unavailable",
+    continuousDay: "Daily data: 24h of daylight; sunrise/sunset unavailable",
+    continuousNight: "Daily data: 0h of daylight; sunrise/sunset unavailable",
     beforeSunrise: "Before sunrise",
     afterSunset: "After sunset",
     daylightLeft: "{hours}h daylight left",
@@ -882,7 +890,7 @@ const translations = {
 
     nightSkyTitle: "Night Sky & Aurora",
     photoTitle: "Sunrise & Sunset",
-    photoCloudContext: "Clouds and reference score near today’s sunset (which may have passed).",
+    photoCloudContext: "Clouds and reference score near the forecast sunset (which may have passed).",
     photoDawn: "Around sunrise (±60m)",
     photoDusk: "Around sunset (±60m)",
     stargazingTitle: "Hourly Stargazing",

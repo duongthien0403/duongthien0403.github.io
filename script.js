@@ -221,6 +221,62 @@
     return civilFromUtcMs(fixed.getTime() - source.utc_offset_seconds * 1000 + deltaHours * 3600000, source.timezone);
   }
 
+  // Mốc 00:00 do API dùng làm biên của một ngày sáng/tối liên tục
+  // không được tự động coi là sự kiện mọc/lặn. Chỉ nhận diện khi cả
+  // thời lượng và cặp mốc khớp mẫu biên ngày; 00:00 đơn lẻ vẫn giữ lại.
+  function solarDayInfo(forecast, index) {
+    const d = forecast && forecast.daily;
+    if (!d || !Array.isArray(d.time) || index < 0 || index >= d.time.length) return { kind: "unknown", sunrise: null, sunset: null };
+    const day = d.time[index], start = parseLocal(day), next = new Date(start.getTime() + 86400000);
+    const rise = datum(d.sunrise, index), set = datum(d.sunset, index), duration = datum(d.daylight_duration, index);
+    if (typeof day !== "string" || !Number.isFinite(start.getTime()) || !Number.isFinite(next.getTime())) return { kind: "unknown", sunrise: null, sunset: null };
+    const boundary = day + "T00:00", following = next.toISOString().slice(0, 10) + "T00:00";
+    if (duration === 86400 && rise === boundary && set === following) return { kind: "continuousDay", sunrise: null, sunset: null };
+    if (duration === 0 && rise === boundary && set === boundary) return { kind: "continuousNight", sunrise: null, sunset: null };
+    return { kind: "normal", sunrise: typeof rise === "string" ? rise : null, sunset: typeof set === "string" ? set : null };
+  }
+
+  function solarEventRaw(forecast, index, kind) {
+    const info = solarDayInfo(forecast, index);
+    return kind === "sunrise" ? info.sunrise : kind === "sunset" ? info.sunset : null;
+  }
+
+  function sunTimeWithDate(dt, referenceDay) {
+    if (!dt || !Number.isFinite(dt.getTime())) return "--:--";
+    const day = dt.toISOString().slice(0, 10);
+    return formatHHMM(dt) + (referenceDay && day !== referenceDay ? " (" + formatShortDate(dt) + ")" : "");
+  }
+
+  function sunWindowText(raw, forecast, referenceDay) {
+    if (typeof raw !== "string") return "--";
+    const start = civilDateAfterHours(raw, forecast, -1), end = civilDateAfterHours(raw, forecast, 1);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return "--";
+    return sunTimeWithDate(start, referenceDay) + " – " + sunTimeWithDate(end, referenceDay);
+  }
+
+  // Open-Meteo: lượng mưa/xác suất tại mốc T thuộc khoảng [T-1h, T].
+  // Giữ mọi khoảng một giờ giao với cửa sổ tương lai, kể cả hai giờ rìa.
+  function futureRainIntervals(forecast, hours) {
+    const h = forecast && forecast.hourly, c = forecast && forecast.current;
+    const start = c ? parseLocal(c.time).getTime() : NaN, end = start + hours * 3600000;
+    if (!h || !Array.isArray(h.time) || !Number.isFinite(start) || !Number.isFinite(end)) return { indices: [], complete: false, partial: false };
+    const out = [];
+    h.time.forEach(function (raw, index) {
+      const stop = parseLocal(raw).getTime();
+      if (Number.isFinite(stop) && stop > start && stop - 3600000 < end) out.push({ index: index, stop: stop });
+    });
+    const ordered = out.every(function (it, i) { return i === 0 || it.stop - out[i - 1].stop === 3600000; });
+    const complete = out.length > 0 && ordered && out[0].stop - 3600000 <= start && out[out.length - 1].stop >= end;
+    return { indices: out.map(function (it) { return it.index; }), complete: complete,
+      partial: complete && (out[0].stop - 3600000 < start || out[out.length - 1].stop > end) };
+  }
+
+  function sunWindowRainText(raw, forecast, referenceDay) {
+    const start = civilDateAfterHours(raw, forecast, -1), end = forecastCivilDate(raw, forecast);
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return "";
+    return sunTimeWithDate(start, referenceDay) + "–" + sunTimeWithDate(end, referenceDay);
+  }
+
   function formatUtcOffset(minutes) {
     if (!isNum(minutes)) return "";
     const rounded = Math.round(minutes), abs = Math.abs(rounded);
@@ -437,7 +493,8 @@
     const isDay = toDayState(c.is_day), kind = describeWmo(c.weather_code, isDay).kind;
     if (kind === "thunder") return "thunder";
     if (todayIdx >= 0 && kind !== "rain" && kind !== "fog") {
-      const nowMs = parseLocal(c.time).getTime(), riseMs = parseLocal(d.sunrise[todayIdx]).getTime(), setMs = parseLocal(d.sunset[todayIdx]).getTime();
+      const sun = solarDayInfo(f, todayIdx);
+      const nowMs = parseLocal(c.time).getTime(), riseMs = parseLocal(sun.sunrise).getTime(), setMs = parseLocal(sun.sunset).getTime();
       if (Number.isFinite(nowMs) && ((Number.isFinite(riseMs) && Math.abs(nowMs - riseMs) <= 3300000) || (Number.isFinite(setMs) && Math.abs(nowMs - setMs) <= 3300000))) return "golden-hour";
     }
     if (isDay === false) return (kind === "rain" || kind === "drizzle") ? "rain-night" : (kind === "clear" ? "clear-night" : "clouds-night");
@@ -758,6 +815,20 @@
     }
     url.searchParams.get("hourly").split(",").forEach(function (f) { if (!Array.isArray(data.hourly[f])) data.hourly[f] = Array(data.hourly.time.length).fill(null); });
     url.searchParams.get("daily").split(",").forEach(function (f) { if (!Array.isArray(data.daily[f])) data.daily[f] = Array(data.daily.time.length).fill(null); });
+    // Giá trị ngoài miền hợp lệ là dữ liệu thiếu, không được làm tròn thành 0.
+    const nonnegative = function (v) { return isNum(v) && v >= 0; };
+    const positive = function (v) { return isNum(v) && v > 0; };
+    const percent = function (v) { return bounded(v, 0, 100); };
+    const checks = { precipitation: nonnegative, precipitation_probability: percent, wind_speed_10m: nonnegative,
+      wind_gusts_10m: nonnegative, pressure_msl: positive, relative_humidity_2m: percent,
+      cloud_cover: percent, cloud_cover_low: percent, cloud_cover_mid: percent, cloud_cover_high: percent,
+      uv_index: nonnegative, visibility: nonnegative, precipitation_sum: nonnegative,
+      precipitation_probability_max: percent, wind_speed_10m_max: nonnegative };
+    Object.keys(checks).forEach(function (key) {
+      const valid = checks[key];
+      if (Object.prototype.hasOwnProperty.call(data.current, key) && !valid(data.current[key])) data.current[key] = null;
+      [data.hourly, data.daily].forEach(function (group) { if (Array.isArray(group[key])) group[key] = group[key].map(function (v) { return valid(v) ? v : null; }); });
+    });
     return data;
   }
 
@@ -1214,16 +1285,19 @@
     el("feels-like").textContent = orDash(c.apparent_temperature, function (v) { return u.temp(v) + "°"; });
     el("weather-icon").innerHTML = iconMarkup(c.weather_code, isDay);
 
-    const next12Pops = idx >= 0 ? h.precipitation_probability.slice(idx, idx + 12) : [];
-    const validPops12 = next12Pops.filter(isNum), hasFullRain12 = next12Pops.length === 12 && validPops12.length === 12;
-    const maxPop12 = validPops12.length ? Math.max.apply(null, validPops12) : null;
-    const maxPopAt = maxPop12 !== null && idx >= 0 ? idx + next12Pops.indexOf(maxPop12) : -1;
+    const rain12 = futureRainIntervals(forecast, 12);
+    const next12Pops = rain12.indices.map(function (i) { return datum(h.precipitation_probability, i); });
+    const hasFullRain12 = rain12.complete && next12Pops.every(function (v) { return bounded(v, 0, 100); });
+    const maxPop12 = hasFullRain12 ? Math.max.apply(null, next12Pops) : null;
+    const maxPopAt = maxPop12 !== null ? rain12.indices[next12Pops.indexOf(maxPop12)] : -1;
 
     let highlight = t("highlightRainMissing");
     if (hasFullRain12) {
       if (maxPop12 >= 35) {
-        const rainDt = forecastCivilDate(h.time[maxPopAt], forecast);
-        highlight = Number.isFinite(rainDt.getTime()) ? t("highlightRain").replace("{percent}", maxPop12).replace("{time}", formatHHMM(rainDt)) : t("highlightRainNoTime").replace("{percent}", maxPop12);
+        const localNow = forecastCivilDate(c.time, forecast);
+        const referenceDay = Number.isFinite(localNow.getTime()) ? localNow.toISOString().slice(0, 10) : null;
+        const range = sunWindowRainText(h.time[maxPopAt], forecast, referenceDay);
+        highlight = range ? t("highlightRain").replace("{percent}", maxPop12).replace("{time}", range) : t("highlightRainNoTime").replace("{percent}", maxPop12);
       } else highlight = t("highlightRainLow").replace("{percent}", maxPop12);
     }
     el("current-highlight").textContent = highlight;
@@ -1459,8 +1533,12 @@
     }
 
     const sunMarkers = new Map();
-    if (d && Array.isArray(d.sunrise)) d.sunrise.forEach(function (sr) { const dt = forecastCivilDate(sr, forecast); if (Number.isFinite(dt.getTime())) sunMarkers.set(dt.toISOString().slice(0, 13), "☀ " + formatHHMM(dt)); });
-    if (d && Array.isArray(d.sunset)) d.sunset.forEach(function (ss) { const dt = forecastCivilDate(ss, forecast); if (Number.isFinite(dt.getTime())) sunMarkers.set(dt.toISOString().slice(0, 13), "🌙 " + formatHHMM(dt)); });
+    if (d && Array.isArray(d.time)) d.time.forEach(function (_, i) {
+      [["sunrise", "☀ "], ["sunset", "🌙 "]].forEach(function (event) {
+        const dt = forecastCivilDate(solarEventRaw(forecast, i, event[0]), forecast);
+        if (Number.isFinite(dt.getTime())) sunMarkers.set(dt.toISOString().slice(0, 13), event[1] + formatHHMM(dt));
+      });
+    });
 
     const items = [], dayStarts = [], seenDays = new Set();
     for (let k = 0; k < 48; k++) {
@@ -1652,17 +1730,24 @@
     el("wind-direction").textContent = hasDir ? t("windDirectionPrefix") + " " + getWindDirectionLabel(windDeg, false) + " (" + Math.round(windDeg) + "°)" : t("windDirectionPrefix") + " --";
     el("wind-gust").textContent = orDash(c.wind_gusts_10m, function (v) { return fmtNum(u.wind(v), 1) + " " + u.windU; });
 
-    const precip24 = idx >= 0 ? h.precipitation.slice(idx, idx + 24) : [], prob24 = idx >= 0 ? h.precipitation_probability.slice(idx, idx + 24) : [];
-    const hasRain24 = precip24.length === 24 && precip24.every(isNum), hasProb24 = prob24.length === 24 && prob24.every(isNum);
-    el("rain-24h-value").textContent = orDash(hasRain24 ? precip24.reduce(function (s, v) { return s + v; }, 0) : null, function (v) { return fmtNum(u.precip(v), u.isMetric ? 1 : 2); });
+    const rain24 = futureRainIntervals(forecast, 24), rainIndices = rain24.indices;
+    const precip24 = rainIndices.map(function (i) { return datum(h.precipitation, i); });
+    const prob24 = rainIndices.map(function (i) { return datum(h.precipitation_probability, i); });
+    const hasRain24 = rain24.complete && precip24.every(function (v) { return isNum(v) && v >= 0; });
+    const hasProb24 = rain24.complete && prob24.every(function (v) { return bounded(v, 0, 100); });
+    const rainValue = hasRain24 ? fmtNum(u.precip(precip24.reduce(function (sum, v) { return sum + v; }, 0)), u.isMetric ? 1 : 2) : "--";
+    el("rain-24h-value").textContent = hasRain24 && rain24.partial ? "~" + rainValue : rainValue;
     el("rain-24h-unit").textContent = u.precipU;
-    el("rain-chance-sub").textContent = hasProb24 ? t("rain24Chance").replace("{percent}", Math.max.apply(null, prob24)) : t("rain24Missing");
+    el("rain-chance-sub").textContent = hasProb24 ? t(rain24.partial ? "rain24ChancePartial" : "rain24Chance").replace("{percent}", Math.max.apply(null, prob24)) : t("rain24Missing");
+    el("rain-24h-value").title = rain24.partial && hasRain24 ? t("rain24PartialExplanation") : "";
+    el("rain-24h-value").setAttribute("aria-label", hasRain24 ? (rain24.partial ? t("rain24PartialExplanation") + " " : "") + rainValue + " " + u.precipU : t("noData"));
     el("rain-today").textContent = orDash(d.precipitation_sum[todayIdx], function (v) { return fmtNum(u.precip(v), u.isMetric ? 1 : 2) + " " + u.precipU; });
     el("rain-tomorrow").textContent = orDash(d.precipitation_sum[todayIdx >= 0 ? todayIdx + 1 : -1], function (v) { return fmtNum(u.precip(v), u.isMetric ? 1 : 2) + " " + u.precipU; });
     let barsHtml = "";
     for (let b = 0; b < 6; b++) {
-      const sl = prob24.slice(b * 4, b * 4 + 4).filter(function (v) { return bounded(v, 0, 100); }), missing = sl.length !== 4, peak = missing ? 0 : Math.max.apply(null, sl);
-      const dt = idx >= 0 ? forecastCivilDate(h.time[idx + b * 4], forecast) : new Date(NaN);
+      const from = Math.floor(b * rainIndices.length / 6), to = Math.floor((b + 1) * rainIndices.length / 6);
+      const sl = prob24.slice(from, to), missing = !rain24.complete || !sl.length || !sl.every(function (v) { return bounded(v, 0, 100); }), peak = missing ? 0 : Math.max.apply(null, sl);
+      const dt = !missing ? forecastCivilDate(h.time[rainIndices[from]], forecast) : new Date(NaN);
       barsHtml += '<div class="rain-bucket" title="' + escapeHtml(missing ? t("noData") : peak + "%") + '"><div class="rain-bucket-bar' + (missing ? ' is-missing' : '') + '" style="height:calc(' + peak + '% - ' + (18 * peak / 100).toFixed(2) + 'px)"></div><span class="rain-bucket-lbl">' + (missing ? '—' : (Number.isFinite(dt.getTime()) ? pad2(dt.getUTCHours()) + "h" : "--")) + "</span></div>";
     }
     el("rain-mini-bars").innerHTML = barsHtml;
@@ -1710,9 +1795,11 @@
     el("cloud-desc").textContent = cloudPct === null ? "" : getCloudDesc(cloudPct);
     el("cloud-bar").style.width = cloudPct === null ? "0%" : cloudPct + "%";
 
-    const riseDate = parseLocal(d.sunrise[todayIdx]), setDate = parseLocal(d.sunset[todayIdx]), nowDate = parseLocal(c.time);
-    const riseCivil = forecastCivilDate(d.sunrise[todayIdx], forecast), setCivil = forecastCivilDate(d.sunset[todayIdx], forecast);
-    el("sunrise-time").textContent = formatHHMM(riseCivil); el("sunset-time").textContent = formatHHMM(setCivil);
+    const sun = solarDayInfo(forecast, todayIdx);
+    const riseDate = parseLocal(sun.sunrise), setDate = parseLocal(sun.sunset), nowDate = parseLocal(c.time);
+    const riseCivil = forecastCivilDate(sun.sunrise, forecast), setCivil = forecastCivilDate(sun.sunset, forecast);
+    const localNow = forecastCivilDate(c.time, forecast), sunRefDay = Number.isFinite(localNow.getTime()) ? localNow.toISOString().slice(0, 10) : null;
+    el("sunrise-time").textContent = sunTimeWithDate(riseCivil, sunRefDay); el("sunset-time").textContent = sunTimeWithDate(setCivil, sunRefDay);
     el("daylight-duration").textContent = formatDuration(d.daylight_duration[todayIdx]);
     const frac = (nowDate - riseDate) / (setDate - riseDate);
     const validSun = Number.isFinite(riseCivil.getTime()) && Number.isFinite(setCivil.getTime()) && Number.isFinite(nowDate.getTime()) && setDate > riseDate;
@@ -1720,7 +1807,7 @@
     el("sun-night-dot").setAttribute("visibility", "hidden");
 
     if (!validSun) {
-      el("daylight-remaining").textContent = t("sunTimesMissing"); el("sun-arc-lit").setAttribute("d", "");
+      el("daylight-remaining").textContent = t(sun.kind === "continuousDay" ? "continuousDay" : sun.kind === "continuousNight" ? "continuousNight" : "sunTimesMissing"); el("sun-arc-lit").setAttribute("d", "");
       el("sun-glow").setAttribute("visibility", "hidden"); el("sun-dot").setAttribute("visibility", "hidden");
     } else if (nowDate < riseDate) {
       el("daylight-remaining").textContent = t("beforeSunrise"); el("sun-arc-lit").setAttribute("d", "");
@@ -1879,8 +1966,8 @@
 
       const extrasHtml =
         '<div class="daily-extras tabular">' +
-        '<div class="extra-stat"><i data-lucide="sunrise"></i><div><span class="extra-label">' + escapeHtml(t("sunrise")) + '</span><span class="extra-val">' + formatHHMM(forecastCivilDate(d.sunrise[i], forecast)) + "</span></div></div>" +
-        '<div class="extra-stat"><i data-lucide="sunset"></i><div><span class="extra-label">' + escapeHtml(t("sunset")) + '</span><span class="extra-val">' + formatHHMM(forecastCivilDate(d.sunset[i], forecast)) + "</span></div></div>" +
+        '<div class="extra-stat"><i data-lucide="sunrise"></i><div><span class="extra-label">' + escapeHtml(t("sunrise")) + '</span><span class="extra-val">' + sunTimeWithDate(forecastCivilDate(solarEventRaw(forecast, i, "sunrise"), forecast), dateStr) + "</span></div></div>" +
+        '<div class="extra-stat"><i data-lucide="sunset"></i><div><span class="extra-label">' + escapeHtml(t("sunset")) + '</span><span class="extra-val">' + sunTimeWithDate(forecastCivilDate(solarEventRaw(forecast, i, "sunset"), forecast), dateStr) + "</span></div></div>" +
         '<div class="extra-stat"><i data-lucide="clock"></i><div><span class="extra-label">' + escapeHtml(t("daylight")) + '</span><span class="extra-val">' + formatDuration(d.daylight_duration[i]) + "</span></div></div>" +
         '<div class="extra-stat"><i data-lucide="droplets"></i><div><span class="extra-label">' + escapeHtml(t("rainTitle")) + '</span><span class="extra-val">' + orDash(d.precipitation_sum[i], function (v) { return fmtNum(u.precip(v), u.isMetric ? 1 : 2) + " " + u.precipU; }) + "</span></div></div>" +
         '<div class="extra-stat"><i data-lucide="wind"></i><div><span class="extra-label">' + escapeHtml(t("maxWind")) + '</span><span class="extra-val">' + orDash(d.wind_speed_10m_max[i], function (v) { return fmtNum(u.wind(v), 1) + " " + u.windU; }) + "</span></div></div>" +
@@ -2120,8 +2207,9 @@
     const h = forecast.hourly, c = forecast.current, d = forecast.daily, todayIdx = getTodayIndex(forecast);
     const feels = c.apparent_temperature, wind = c.wind_speed_10m, hasAqi = air && isNum(air.us_aqi) && air.us_aqi >= 0;
     const visKm = getVisibilityKm(forecast, idx), uvNow = idx >= 0 ? h.uv_index[idx] : null;
-    const rain6 = idx >= 0 ? h.precipitation_probability.slice(idx, idx + 6) : [];
-    const hasRain6 = rain6.length === 6 && rain6.every(function (v) { return bounded(v, 0, 100); }), pop6 = hasRain6 ? Math.max.apply(null, rain6) : null;
+    const rain6Window = futureRainIntervals(forecast, 6);
+    const rain6 = rain6Window.indices.map(function (i) { return datum(h.precipitation_probability, i); });
+    const hasRain6 = rain6Window.complete && rain6.every(function (v) { return bounded(v, 0, 100); }), pop6 = hasRain6 ? Math.max.apply(null, rain6) : null;
     const pop3 = todayIdx >= 0 ? d.precipitation_probability_max.slice(todayIdx, todayIdx + 3) : [];
     const hasPop3 = pop3.length === 3 && pop3.every(function (v) { return bounded(v, 0, 100); });
     const totals3 = todayIdx >= 0 && Array.isArray(d.precipitation_sum) ? d.precipitation_sum.slice(todayIdx, todayIdx + 3) : [];
@@ -2742,16 +2830,18 @@
     const { forecast } = weatherCache, c = forecast.current, d = forecast.daily, h = forecast.hourly, u = getUnits();
     const todayIdx = getTodayIndex(forecast), start = getCurrentHourIndex(forecast);
 
-    const riseRaw = todayIdx >= 0 ? d.sunrise[todayIdx] : null, setRaw = todayIdx >= 0 ? d.sunset[todayIdx] : null;
-    el("night-sunrise").textContent = formatHHMM(forecastCivilDate(riseRaw, forecast));
-    el("night-sunset").textContent = formatHHMM(forecastCivilDate(setRaw, forecast));
-    dawnEl.textContent = typeof riseRaw === "string" ? formatHHMM(civilDateAfterHours(riseRaw, forecast, -1)) + " – " + formatHHMM(civilDateAfterHours(riseRaw, forecast, 1)) : "--";
-    duskEl.textContent = typeof setRaw === "string" ? formatHHMM(civilDateAfterHours(setRaw, forecast, -1)) + " – " + formatHHMM(civilDateAfterHours(setRaw, forecast, 1)) : "--";
+    const sun = solarDayInfo(forecast, todayIdx), riseRaw = sun.sunrise, setRaw = sun.sunset;
+    const localNow = forecastCivilDate(c.time, forecast), referenceDay = Number.isFinite(localNow.getTime()) ? localNow.toISOString().slice(0, 10) : null;
+    const riseCivil = forecastCivilDate(riseRaw, forecast), setCivil = forecastCivilDate(setRaw, forecast);
+    el("night-sunrise").textContent = sunTimeWithDate(riseCivil, referenceDay);
+    el("night-sunset").textContent = sunTimeWithDate(setCivil, referenceDay);
+    dawnEl.textContent = sunWindowText(riseRaw, forecast, referenceDay);
+    duskEl.textContent = sunWindowText(setRaw, forecast, referenceDay);
 
     cloudsEl.innerHTML = ""; scoreBadge.hidden = true;
     if (photoCtx) photoCtx.hidden = true;
     const setDate = parseLocal(setRaw);
-    if (Number.isFinite(setDate.getTime())) {
+    if (Number.isFinite(setDate.getTime()) && Number.isFinite(setCivil.getTime())) {
       let nearest = -1, bestDiff = Infinity;
       h.time.forEach(function (time, idx) { const diff = Math.abs(parseLocal(time).getTime() - setDate.getTime()); if (Number.isFinite(diff) && diff < bestDiff) { bestDiff = diff; nearest = idx; } });
       if (nearest >= 0 && bestDiff <= 30 * 60000) {
@@ -3112,6 +3202,8 @@
     helpers: {
       forecastCivilDate: forecastCivilDate,
       civilDateAfterHours: civilDateAfterHours,
+      solarEventRaw: solarEventRaw,
+      solarDayInfo: solarDayInfo,
       haversineKm: haversineKm,
       evaluateHourlyActivity: evaluateHourlyActivity,
       getHourlyAir: getHourlyAir,

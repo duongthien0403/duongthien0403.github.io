@@ -1,0 +1,29 @@
+/* Styles are confined to pages where the winter module is available. */
+/* The toggle uses SkyPulse's own .icon-btn styles, including theme variables. */
+body.sp-winter-active .sp-winter-toggle svg { filter: drop-shadow(0 0 4px rgba(255, 255, 255, .35)); }
+body.sp-winter-available .contact-top-row .sp-winter-toggle { order: 2; margin-left: auto; }
+body.sp-winter-available .contact-top-row .segmented-control { order: 3; }
+body.sp-winter-active .top-bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 9px rgba(255, 255, 255, .1); }
+body.sp-winter-active .top-bar .brand { position: relative; overflow: visible; }
+body.sp-winter-active .sp-winter-hat {
+  position: absolute;
+  width: 1.2em;
+  height: 1.05em;
+  top: -.24em;
+  left: -.12em;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(-8deg);
+  transform-origin: 52% 85%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+body.sp-winter-active .top-bar .brand:hover .sp-winter-hat { animation: sp-winter-wiggle .7s ease-in-out; }
+body.sp-winter-active .sp-winter-snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 35; pointer-events: none; }
+body.sp-winter-active .top-bar button:has(.lucide-bell):hover .lucide-bell { animation: sp-winter-bell .65s ease-in-out; transform-origin: 50% 12%; }
+@keyframes sp-winter-wiggle { 0%,100% { transform: rotate(-8deg); } 30% { transform: rotate(-16deg); } 65% { transform: rotate(-2deg); } }
+@keyframes sp-winter-bell { 0%,100% { transform: rotate(0); } 25% { transform: rotate(11deg); } 65% { transform: rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) {
+  body.sp-winter-active .top-bar .brand:hover .sp-winter-hat,
+  body.sp-winter-active .top-bar button:has(.lucide-bell):hover .lucide-bell { animation: none; }
+}

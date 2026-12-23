@@ -149,6 +149,15 @@
   let suggestionTimer = null, suggestionController = null, autocompleteBlockedUntil = 0;
   let isSearching = false, reqId = 0, weatherController = null, activeSearchError = null;
   let hourlyMetric = "temp", hourlyRenderedItems = [], hourlyChartPoints = [], activeChartIdx = 0, isHourlyDragging = false, alertsExpanded = false;
+  let hourlyDayScrollLocked = false, hourlyDayScrollTimer = 0;
+  function releaseHourlyDayScrollLock() {
+    clearTimeout(hourlyDayScrollTimer);
+    hourlyDayScrollLocked = false;
+  }
+  function deferHourlyDayScrollUnlock() {
+    clearTimeout(hourlyDayScrollTimer);
+    hourlyDayScrollTimer = setTimeout(releaseHourlyDayScrollLock, 350);
+  }
   let radarLayer = "radar", pendingRadarSrc = "", radarLoadedSrc = "", isRadarInView = !("IntersectionObserver" in window);
   let selectedActivityType = "run", selectedActivityHour = 0, activeHeatmapController = null, stargazingFilter = "night";
   let envAirMetric = "aqi", envAirScrubIdx = 0, envMarineMetric = "waves", envMarineScrubIdx = 0;
@@ -1570,6 +1579,8 @@
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "day-pill" + (idx === 0 ? " is-active" : "");
       btn.textContent = ds.label; btn.dataset.scrollIndex = String(ds.index);
       btn.addEventListener("click", function () {
+        hourlyDayScrollLocked = true;
+        deferHourlyDayScrollUnlock();
         hourlyScroll.scrollTo({ left: ds.index * CHART_COL, behavior: reducedMotionQuery.matches ? "auto" : "smooth" });
         Array.from(hourlyDayPills.children).forEach(function (b) { b.classList.toggle("is-active", b === btn); });
         updateHourlyInspector(ds.index);
@@ -1620,11 +1631,17 @@
       const pt = hourlyChartPoints[activeChartIdx];
       if (pt) hourlyScroll.scrollLeft = Math.max(0, pt.x - hourlyScroll.clientWidth / 2);
     });
+    ["wheel", "pointerdown", "touchstart", "keydown"].forEach(function (eventName) {
+      hourlyScroll.addEventListener(eventName, releaseHourlyDayScrollLock, { passive: true });
+    });
     hourlyScroll.addEventListener("scroll", function () {
+      if (hourlyDayScrollLocked) { deferHourlyDayScrollUnlock(); return; }
       const btns = Array.from(hourlyDayPills.querySelectorAll(".day-pill")); if (btns.length < 2) return;
-      const leftIdx = Math.floor((hourlyScroll.scrollLeft + CHART_COL) / CHART_COL);
+      const leftIdx = Math.floor((hourlyScroll.scrollLeft + 1) / CHART_COL);
       let activePill = btns[0];
       btns.forEach(function (b) { if (leftIdx >= Number(b.dataset.scrollIndex)) activePill = b; });
+      const maxScroll = hourlyScroll.scrollWidth - hourlyScroll.clientWidth;
+      if (maxScroll > 0 && hourlyScroll.scrollLeft >= maxScroll - 1) activePill = btns[btns.length - 1];
       btns.forEach(function (b) { b.classList.toggle("is-active", b === activePill); });
     }, { passive: true });
   }
